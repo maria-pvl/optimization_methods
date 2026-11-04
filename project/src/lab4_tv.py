@@ -30,7 +30,7 @@ def nesterov_tv(noisy, lam_tv, eps=5e-3, max_iter=500, tol=1e-6):
     L = 1.0 + 8.0 * lam_tv / eps
     h = 1.0 / L
     mu = 1.0
-    beta = (np.sqrt(L) - np.sqrt(mu)) / (np.sqrt(L) + np.sqrt(mu))
+    beta = ((np.sqrt(L) - np.sqrt(mu)) / (np.sqrt(L) + np.sqrt(mu))) ** 2
 
     I = noisy.copy()
     I_prev = I.copy()

@@ -60,8 +60,7 @@ def run_lab1():
     print(f"\n{'k':>2} {'x_k':>9} {'f(x_k)':>12} {'Delta':>9} {'p':>2}  Коментар")
     for r in res["rows"]:
         print(
-            f"{r['k']:>2} {r['x']:>9.4f} {r['f']:>12.8f} "
-            f"{r['delta']:>9.4f} {r['p']:>2}  {r['comment']}"
+            f"{r['k']:>2} {r['x']:>9.4f} {r['f']:>12.8f} {r['delta']:>9.4f} {r['p']:>2}  {r['comment']}"
         )
     print(f"\nвідрізок = [{res['a']:.4f}, {res['b']:.4f}]")
     print(f"довжина  = {res['b'] - res['a']:.4f}")
@@ -105,14 +104,33 @@ def run_lab2(bracket):
 
     oracle = Oracle(objective_1d(noisy, clean))
     res_d = dichotomy(oracle, a0, b0, EPS)
-
     oracle.reset()
     res_g = golden_section(oracle, a0, b0, EPS)
 
     for name, r in (("Дихотомія", res_d), ("Золотий переріз", res_g)):
         print(
-            f"{name:18s} sigma* = {r['x']:.6f}  "
-            f"ітерацій = {r['iterations']:2d}  N_f = {r['n_f']}"
+            f"{name:18s} sigma* = {r['x']:.6f}  ітерацій = {r['iterations']:2d}  N_f = {r['n_f']}"
+        )
+
+    # --- Вивід таблиць ітерацій ---
+    print("\nТаблиця ітерацій дихотомії (перші 5 та останні 2):")
+    print(
+        f"{'k':>2} | {'a':>7} | {'b':>7} | {'x1':>7} | {'x2':>7} | {'f(x1)':>10} | {'L':>8}"
+    )
+    rows_to_show = res_d["rows"][:5] + res_d["rows"][-2:]
+    for r in rows_to_show:
+        print(
+            f"{r['k']:>2} | {r['a']:.4f} | {r['b']:.4f} | {r['x1']:.4f} | {r['x2']:.4f} | {r['f1']:.6f} | {r['L']:.5f}"
+        )
+
+    print("\nТаблиця ітерацій золотого перерізу (перші 5 та останні 2):")
+    print(
+        f"{'k':>2} | {'a':>7} | {'b':>7} | {'x1':>7} | {'x2':>7} | {'f(x1)':>10} | {'L':>8}"
+    )
+    rows_to_show = res_g["rows"][:5] + res_g["rows"][-2:]
+    for r in rows_to_show:
+        print(
+            f"{r['k']:>2} | {r['a']:.4f} | {r['b']:.4f} | {r['x1']:.4f} | {r['x2']:.4f} | {r['f1']:.6f} | {r['L']:.5f}"
         )
 
     sigma_star = res_g["x"]
@@ -152,10 +170,27 @@ def run_lab3(sigma_star):
     print(f"            f*     = {res_pw['f']:.8f}")
     print(f"            циклів = {res_pw['cycles']}, N_f = {res_pw['n_f']}")
 
+    print("\nТаблиця ітерацій Нелдера-Міда (перші 3 та останні 2):")
+    print(f"{'k':>2} | {'Операція':<20} | {'x*':>15} | {'f*':>10} | {'Розмір':>8}")
+    rows_to_show = res_nm["rows"][:3] + res_nm["rows"][-2:]
+    for r in rows_to_show:
+        x_str = f"({r['x'][0]:.4f}, {r['x'][1]:.4f})"
+        print(
+            f"{r['k']:>2} | {r['op']:<20} | {x_str:>15} | {r['f']:.6f} | {r['size']:.5f}"
+        )
+
+    print("\nТаблиця циклів Пауелла (усі):")
+    print(f"{'Цикл':>4} | {'x':>15} | {'f':>10} | {'Зсув':>8} | {'N_f':>4}")
+    for r in res_pw["rows"]:
+        x_str = f"({r['x'][0]:.4f}, {r['x'][1]:.4f})"
+        print(
+            f"{r['cycle']:>4} | {x_str:>15} | {r['f']:.6f} | {r['shift']:.5f} | {r['n_f']:>4}"
+        )
+
     theta_best = res_nm["x"] if res_nm["f"] <= res_pw["f"] else res_pw["x"]
     restored = bilateral_filter(noisy, theta_best[0], theta_best[1])
     save_png(restored, "outputs/lab3_restored.png")
-    print(f"\nPSNR після лабораторної 3 = " f"{psnr(restored, clean):.4f} dB")
+    print(f"\nPSNR після лабораторної 3 = {psnr(restored, clean):.4f} dB")
 
     ss = np.linspace(LO2[0], HI2[0], 40)
     sr = np.linspace(LO2[1], HI2[1], 40)
@@ -190,21 +225,18 @@ def run_lab4():
         return mse(np.clip(I, 0, 1), clean)
 
     oracle_lam = Oracle(g)
-    bracket_lam = svenn(oracle_lam, LAMBDA0, DELTA0, 1e-4, 50.0)
+    bracket_lam = svenn(oracle_lam, LAMBDA0, 0.2, 1e-4, 50.0)
     print(
-        f"Свенн по lambda: [{bracket_lam['a']:.6f}, "
-        f"{bracket_lam['b']:.6f}]  N_f = {bracket_lam['n_f']}"
+        f"Свенн по lambda: [{bracket_lam['a']:.6f}, {bracket_lam['b']:.6f}]  N_f = {bracket_lam['n_f']}"
     )
 
     oracle_lam.reset()
-    res_lam = golden_section(oracle_lam, bracket_lam["a"], bracket_lam["b"], 1e-5)
+    res_lam = golden_section(oracle_lam, bracket_lam["a"], bracket_lam["b"], 1e-3)
     lam = res_lam["x"]
     L = 1.0 + 8.0 * lam
     h = 1.0 / L
     print(
-        f"lambda* = {lam:.6f}  "
-        f"(золотий: ітер. {res_lam['iterations']}, "
-        f"N_f = {res_lam['n_f']})"
+        f"lambda* = {lam:.6f}  (золотий: ітер. {res_lam['iterations']}, N_f = {res_lam['n_f']})"
     )
     print(f"L = {L:.6f}  h = 1/L = {h:.6f}")
 
@@ -230,8 +262,7 @@ def run_lab4():
         ("NAG сильн.опукл.", dict(kind="nag", beta=beta_nag)),
     ]
     print(
-        f"\n{'Метод':<20} {'ітер':>4} {'N_f':>5} {'N_grad':>6} "
-        f"{'разом':>6} {'E(I_N)':>15} {'||grad||':>10} {'збігся':>7}"
+        f"\n{'Метод':<20} {'ітер':>4} {'N_f':>5} {'N_grad':>6} {'разом':>6} {'E(I_N)':>15} {'||grad||':>10} {'збігся':>7}"
     )
     for name, kwargs in runs:
         res = gradient_method(
@@ -240,9 +271,7 @@ def run_lab4():
         results[name] = res
         total = res["n_f"] + res["n_grad"]
         print(
-            f"{name:<20} {res['iterations']:>4} {res['n_f']:>5} "
-            f"{res['n_grad']:>6} {total:>6} {res['E']:>15.8f} "
-            f"{res['grad']:>10.2e} {str(res['converged']):>7}"
+            f"{name:<20} {res['iterations']:>4} {res['n_f']:>5} {res['n_grad']:>6} {total:>6} {res['E']:>15.8f} {res['grad']:>10.2e} {str(res['converged']):>7}"
         )
 
     plt.figure(figsize=(9, 5))
@@ -260,8 +289,7 @@ def run_lab4():
     I_best = results["Спуск h=1/L"]["I"]
     save_png(I_best, "outputs/lab4_restored.png")
     print(
-        f"\nPSNR попиксельного відновлення = "
-        f"{psnr(np.clip(I_best, 0, 1), clean):.4f} dB"
+        f"\nPSNR попиксельного відновлення = {psnr(np.clip(I_best, 0, 1), clean):.4f} dB"
     )
 
     return lam, L, I_star, E_star
@@ -302,9 +330,7 @@ def run_lab5(lam=None, L=None):
 
     res_pg = projected_gradient(raw, lam, L)
     print(
-        f"\nПроєкція: ітерацій = {res_pg['iterations']}, "
-        f"N_f = {res_pg['n_f']}, N_grad = {res_pg['n_grad']}, "
-        f"разом = {res_pg['n_f'] + res_pg['n_grad']}"
+        f"\nПроєкція: ітерацій = {res_pg['iterations']}, N_f = {res_pg['n_f']}, N_grad = {res_pg['n_grad']}, разом = {res_pg['n_f'] + res_pg['n_grad']}"
     )
     print(f"E = {res_pg['E']:.8f}")
     print(f"G = {res_pg['G']:.2e}  (градієнтне відображення)")
@@ -315,26 +341,21 @@ def run_lab5(lam=None, L=None):
 
     res_fista = projected_gradient(raw, lam, L, accelerated=True)
     print(
-        f"\nFISTA: ітерацій = {res_fista['iterations']}, "
-        f"разом = {res_fista['n_f'] + res_fista['n_grad']}"
+        f"\nFISTA: ітерацій = {res_fista['iterations']}, разом = {res_fista['n_f'] + res_fista['n_grad']}"
     )
     print(f"E = {res_fista['E']:.8f}")
 
     res_pn = penalty_method(raw, lam, L)
     print(
-        f"\nШтрафи: зовнішніх = {len(res_pn['rows'])}, "
-        f"N_f = {res_pn['n_f']}, N_grad = {res_pn['n_grad']}, "
-        f"разом = {res_pn['n_f'] + res_pn['n_grad']}"
+        f"\nШтрафи: зовнішніх = {len(res_pn['rows'])}, N_f = {res_pn['n_f']}, N_grad = {res_pn['n_grad']}, разом = {res_pn['n_f'] + res_pn['n_grad']}"
     )
+
     print(
-        f"{'s':>2} {'r':>8} {'E':>15} {'P':>12} {'r*P':>12} "
-        f"{'поруш.':>10} {'поза':>6}"
+        f"{'s':>2} {'r':>8} {'E':>15} {'P':>12} {'r*P':>12} {'поруш.':>10} {'поза':>6}"
     )
     for r in res_pn["rows"]:
         print(
-            f"{r['s']:>2} {r['r']:>8.0f} {r['E']:>15.8f} "
-            f"{r['P']:>12.4e} {r['rP']:>12.4e} "
-            f"{r['violation']:>10.2e} {r['outside']:>6}"
+            f"{r['s']:>2} {r['r']:>8.0f} {r['E']:>15.8f} {r['P']:>12.4e} {r['rP']:>12.4e} {r['violation']:>10.2e} {r['outside']:>6}"
         )
 
     plt.figure(figsize=(9, 5))
@@ -355,9 +376,6 @@ def run_lab5(lam=None, L=None):
 def run_tv(lam=None):
     clean, raw, noisy = prepare()
 
-    if lam is None:
-        lam = 0.252562
-
     lam_tv = max(0.02, 0.15 * lam)
     eps = 5e-3
     L_tv = 1.0 + 8.0 * lam_tv / eps
@@ -376,8 +394,7 @@ def run_tv(lam=None):
     p_tv = psnr(np.clip(res["I"], 0, 1), clean)
     print(f"\nНестеров на TV:")
     print(
-        f"  ітерацій = {res['iterations']}, N_f = {res['n_f']}, "
-        f"N_grad = {res['n_grad']}, разом = {res['n_f'] + res['n_grad']}"
+        f"  ітерацій = {res['iterations']}, N_f = {res['n_f']}, N_grad = {res['n_grad']}, разом = {res['n_f'] + res['n_grad']}"
     )
     print(f"  E_TV = {res['E']:.8f}")
     print(f"  ||grad|| = {res['grad']:.2e}")
@@ -414,22 +431,33 @@ def main():
     if which in ("2", "all"):
         sigma_star = run_lab2(bracket)["x"]
     else:
-        sigma_star = 0.561328
+        clean, raw, noisy = prepare()
+        oracle = Oracle(objective_1d(noisy, clean))
+        bracket = svenn(oracle, X0, DELTA0, LO, HI)
+        sigma_star = golden_section(oracle, bracket["a"], bracket["b"], EPS)["x"]
 
     if which in ("3", "all"):
         run_lab3(sigma_star)
 
     if which in ("4", "all"):
         lam, L, _, _ = run_lab4()
+    elif which in ("5", "tv"):
+        clean, raw, noisy = prepare()
+
+        def g(lam_val):
+            return mse(np.clip(tikhonov_exact(noisy, lam_val), 0, 1), clean)
+
+        o_lam = Oracle(g)
+        br = svenn(o_lam, LAMBDA0, 0.2, 1e-4, 50.0)
+        o_lam.reset()
+        lam = golden_section(o_lam, br["a"], br["b"], 1e-3)["x"]
+        L = 1.0 + 8.0 * lam
 
     if which in ("5", "all"):
-        if which == "5":
-            run_lab5()
-        else:
-            run_lab5(lam, L)
+        run_lab5(lam, L)
 
     if which in ("tv", "all"):
-        run_tv()
+        run_tv(lam)
 
 
 if __name__ == "__main__":
